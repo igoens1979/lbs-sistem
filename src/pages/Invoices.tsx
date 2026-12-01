@@ -42,7 +42,12 @@ export default function Invoices() {
         }
         return true;
       })
-      .sort((a, b) => (a.no < b.no ? 1 : -1));
+      .sort((a, b) => {
+        const na = Number((a.no.match(/INV(\d+)/) || [])[1] || 0);
+        const nb = Number((b.no.match(/INV(\d+)/) || [])[1] || 0);
+        if (nb !== na) return nb - na;
+        return a.date < b.date ? 1 : -1;
+      });
   }, [app, scope, customerId, filter, query]);
 
   const stats = useMemo(() => {
