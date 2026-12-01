@@ -42,7 +42,7 @@ export default function Invoices() {
         }
         return true;
       })
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
+      .sort((a, b) => (a.no < b.no ? 1 : -1));
   }, [app, scope, customerId, filter, query]);
 
   const stats = useMemo(() => {
