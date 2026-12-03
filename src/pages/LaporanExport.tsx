@@ -245,7 +245,7 @@ export default function LaporanExport() {
     app.toast("Laporan diekspor", `Mode ${reportMode}`, "success");
   };
 
-  const sjPreview = sjList.slice(0, 10).map((r) => ({
+  const sjPreview = sjList.map((r) => ({
     no: r.no,
     tanggal: d(parseISO(r.date)),
     pelanggan: cName(r.customerId),
@@ -257,7 +257,7 @@ export default function LaporanExport() {
     kendaraan: vPlate(r.vehicleId),
     sopir: dName(r.driverId),
   }));
-  const invPreview = invoiceList.slice(0, 10).map((i) => ({
+  const invPreview = invoiceList.map((i) => ({
     no: i.no,
     tanggal: d(parseISO(i.date)),
     jatuhTempo: d(parseISO(i.dueDate)),
@@ -267,7 +267,7 @@ export default function LaporanExport() {
     total: rupiah(i.total),
     status: invStatusLabel(i),
   }));
-  const kasPreview = bankTxList.slice(0, 10).map((t) => {
+  const kasPreview = bankTxList.map((t) => {
     const acc = app.accounts.find((a) => a.id === t.accountId);
     return {
       tanggal: d(parseISO(t.date)),
@@ -566,7 +566,7 @@ export default function LaporanExport() {
             </Button>
           }
         />
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overflow-y-auto" style={{ maxHeight: 420 }}>
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-outline-variant">
@@ -622,7 +622,7 @@ export default function LaporanExport() {
             </Button>
           }
         />
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overflow-y-auto" style={{ maxHeight: 420 }}>
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-outline-variant">
@@ -677,7 +677,7 @@ export default function LaporanExport() {
             </Button>
           }
         />
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto overflow-y-auto" style={{ maxHeight: 420 }}>
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-outline-variant">
