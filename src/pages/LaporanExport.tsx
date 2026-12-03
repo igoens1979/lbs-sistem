@@ -103,6 +103,12 @@ export default function LaporanExport() {
 
   const invNoOf = (r: { invoiceId?: string | null }) =>
     r.invoiceId ? app.invoices.find((i) => i.id === r.invoiceId)?.no ?? "-" : "-";
+  const invStatusLabel = (i: { id: string }) => {
+    const st = app.computedStatus(i as any);
+    if (st === "Lunas") return "Dibayar (Lunas)";
+    if (st === "Bayar Sebagian") return "Dibayar (Sebagian)";
+    return st;
+  };
   const sjStatusLabel = (r: { invoiceId?: string | null; receiptId?: string | null; status: string }) => {
     if (r.receiptId) return "Bayar Cash";
     if (r.invoiceId) {
@@ -259,7 +265,7 @@ export default function LaporanExport() {
     dpp: rupiah(i.dpp),
     ppn: rupiah(i.ppn),
     total: rupiah(i.total),
-    status: i.status,
+    status: invStatusLabel(i),
   }));
   const kasPreview = bankTxList.slice(0, 10).map((t) => {
     const acc = app.accounts.find((a) => a.id === t.accountId);
@@ -286,6 +292,8 @@ export default function LaporanExport() {
       "Bayar Sebagian": "warn",
       "Bayar Cash": "success",
       "Diinvoice (Lunas)": "success",
+      "Dibayar (Lunas)": "success",
+      "Dibayar (Sebagian)": "warn",
       Lunas: "success",
     };
     return map[status] ?? "default";
@@ -348,7 +356,7 @@ export default function LaporanExport() {
     buildSheet(
       "LAPORAN INVOICE",
       ["No Invoice", "Tanggal", "Jatuh Tempo", "Pelanggan", "DPP (Rp)", "PPN (Rp)", "Total (Rp)", "Status"],
-      invoiceList.map((i) => [i.no, i.date, i.dueDate, cName(i.customerId), i.dpp, i.ppn, i.total, app.computedStatus(i)]),
+      invoiceList.map((i) => [i.no, i.date, i.dueDate, cName(i.customerId), i.dpp, i.ppn, i.total, invStatusLabel(i)]),
       [4, 5, 6],
       [1, 2],
     );
@@ -364,7 +372,7 @@ export default function LaporanExport() {
     for (const [cid, list] of groups) {
       for (const i of list) {
         const sjNos = i.sjIds.map((id) => app.sj.find((r) => r.id === id)?.no ?? "-").join(", ");
-        rows.push([cName(cid), i.no, sjNos, i.total, app.computedStatus(i)]);
+        rows.push([cName(cid), i.no, sjNos, i.total, invStatusLabel(i)]);
       }
     }
     rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])));
