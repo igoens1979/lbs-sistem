@@ -101,6 +101,17 @@ export default function LaporanExport() {
   const vPlate = (id: string) => app.vehicles.find((v) => v.id === id)?.plate ?? "-";
   const dName = (id: string) => app.drivers.find((d) => d.id === id)?.name ?? "-";
 
+  const invNoOf = (r: { invoiceId?: string | null }) =>
+    r.invoiceId ? app.invoices.find((i) => i.id === r.invoiceId)?.no ?? "-" : "-";
+  const sjStatusLabel = (r: { invoiceId?: string | null; receiptId?: string | null; status: string }) => {
+    if (r.receiptId) return "Bayar Cash";
+    if (r.invoiceId) {
+      const inv = app.invoices.find((i) => i.id === r.invoiceId);
+      return inv && app.computedStatus(inv) === "Lunas" ? "Diinvoice (Lunas)" : "Diinvoice";
+    }
+    return r.status;
+  };
+
 
   const sjList = useMemo(
     () =>
@@ -230,7 +241,8 @@ export default function LaporanExport() {
     komoditas: cMod(r.commodityId),
     volume: num(r.volume * r.trips),
     nilai: rupiah(r.volume * r.trips * r.price),
-    status: r.status,
+    invoice: invNoOf(r),
+    status: sjStatusLabel(r),
     kendaraan: vPlate(r.vehicleId),
     sopir: dName(r.driverId),
   }));
@@ -268,6 +280,7 @@ export default function LaporanExport() {
       Sebagian: "warn",
       "Bayar Sebagian": "warn",
       "Bayar Cash": "success",
+      "Diinvoice (Lunas)": "success",
       Lunas: "success",
     };
     return map[status] ?? "default";
@@ -284,11 +297,12 @@ export default function LaporanExport() {
       vPlate(r.vehicleId),
       dName(r.driverId),
       r.volume * r.trips * r.price,
-      r.status,
+      invNoOf(r),
+      sjStatusLabel(r),
     ]);
     const ws = buildSheet(
       "LAPORAN SURAT JALAN",
-      ["No SJ", "Tanggal", "Pelanggan", "Komoditas", "Volume (m³)", "Trips", "Kendaraan (Nopol)", "Sopir (Driver)", "Nilai (Rp)", "Status"],
+      ["No SJ", "Tanggal", "Pelanggan", "Komoditas", "Volume (m³)", "Trips", "Kendaraan (Nopol)", "Sopir (Driver)", "Nilai (Rp)", "No Invoice", "Status"],
       rows,
       [8],
       [1],
@@ -359,7 +373,8 @@ export default function LaporanExport() {
       vPlate(r.vehicleId),
       dName(r.driverId),
       r.volume * r.trips * r.price,
-      r.status,
+      invNoOf(r),
+      sjStatusLabel(r),
     ]);
     const invRows = invoiceList.map((i) => [
       i.no,
@@ -387,7 +402,7 @@ export default function LaporanExport() {
       wb,
       buildSheet(
         "LAPORAN SURAT JALAN",
-        ["No SJ", "Tanggal", "Pelanggan", "Komoditas", "Volume (m³)", "Trips", "Kendaraan (Nopol)", "Sopir (Driver)", "Nilai (Rp)", "Status"],
+        ["No SJ", "Tanggal", "Pelanggan", "Komoditas", "Volume (m³)", "Trips", "Kendaraan (Nopol)", "Sopir (Driver)", "Nilai (Rp)", "No Invoice", "Status"],
         sjRows,
         [8],
         [1],
@@ -478,6 +493,7 @@ export default function LaporanExport() {
                 <Th className="font-label-sm text-label-sm text-on-surface-variant pb-1 text-right">Nilai (Rp)</Th>
                 <Th className="font-label-sm text-label-sm text-on-surface-variant pb-1">Kendaraan (Nopol)</Th>
                 <Th className="font-label-sm text-label-sm text-on-surface-variant pb-1">Sopir (Driver)</Th>
+                <Th className="font-label-sm text-label-sm text-on-surface-variant pb-1">No Invoice</Th>
                 <Th className="font-label-sm text-label-sm text-on-surface-variant pb-1">Status</Th>
               </tr>
             </thead>
@@ -492,6 +508,7 @@ export default function LaporanExport() {
                   <Td className="text-right font-mono text-label-md">{r.nilai}</Td>
                   <Td className="text-body-sm">{r.kendaraan}</Td>
                   <Td className="text-body-sm">{r.sopir}</Td>
+                  <Td className="font-mono text-label-md">{r.invoice}</Td>
                   <Td>
                     <Pill tone={formatStatus(r.status) as any}>{r.status}</Pill>
                   </Td>
@@ -499,7 +516,7 @@ export default function LaporanExport() {
               ))}
               {sjPreview.length === 0 && (
                 <tr>
-                  <Td colSpan={9} className="py-4 text-center text-on-surface-variant">
+                  <Td colSpan={10} className="py-4 text-center text-on-surface-variant">
                     Tidak ada data surat jalan pada periode ini.
                   </Td>
                 </tr>
