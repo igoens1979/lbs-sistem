@@ -1,8 +1,8 @@
 ﻿import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { PageBody, PageHeader } from "@/components/Shell";
-import { Button, Card, Pill, SectionHeading, Td, Th } from "@/components/ui";
-import { addDays, d, iso, monthKey, num, parseISO, rupiah, ymLabel } from "@/lib/format";
+import { Button, Card, Field, Input, Pill, SectionHeading, Td, Th } from "@/components/ui";
+import { addDays, d, iso, monthKey, num, parseISO, rupiah, TODAY, ymLabel } from "@/lib/format";
 import { useApp } from "@/lib/store";
 
 const COMPANY = "PT LOGAM BUMI SANTOSA — Site Golo Mori";
@@ -442,6 +442,37 @@ export default function LaporanExport() {
         title="Laporan & Export Excel"
         description={`Unduh laporan operasional dan keuangan dalam format Excel (.xlsx) yang siap direview atasan. Semua data difilter sesuai periode ${d(parseISO(from))} s/d ${d(parseISO(to))}.`}
       />
+
+      <Card className="flex flex-wrap items-end gap-space-sm p-space-md">
+        <Field label="Bulan Laporan" className="min-w-[180px]">
+          <Input
+            type="month"
+            value={from.slice(0, 7)}
+            onChange={(e) => {
+              const ym = e.target.value;
+              if (!ym) return;
+              const [y, m] = ym.split("-").map(Number);
+              const last = new Date(y, m, 0).getDate();
+              app.setPeriod({ from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, "0")}` });
+            }}
+          />
+        </Field>
+        <Button
+          variant="secondary"
+          icon="calendar_month"
+          onClick={() => {
+            const ym = iso(TODAY()).slice(0, 7);
+            const [y, m] = ym.split("-").map(Number);
+            const last = new Date(y, m, 0).getDate();
+            app.setPeriod({ from: `${ym}-01`, to: `${ym}-${String(last).padStart(2, "0")}` });
+          }}
+        >
+          Bulan Ini
+        </Button>
+        <span className="font-body-sm text-body-sm text-on-surface-variant">
+          Periode aktif: {d(parseISO(from))} s/d {d(parseISO(to))}
+        </span>
+      </Card>
 
       <Card className="flex flex-wrap gap-space-sm p-space-md">
         <div className="flex flex-col gap-1">
