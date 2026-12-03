@@ -115,11 +115,16 @@ export default function LaporanExport() {
 
   const sjList = useMemo(
     () =>
-      app.sj.filter((s) => s.date >= from && s.date <= to && s.status !== "Batal"),
+      app.sj
+        .filter((s) => s.date >= from && s.date <= to && s.status !== "Batal")
+        .sort((a, b) => a.no.localeCompare(b.no)),
     [app.sj, from, to],
   );
   const invoiceList = useMemo(
-    () => app.invoices.filter((i) => i.date >= from && i.date <= to),
+    () =>
+      app.invoices
+        .filter((i) => i.date >= from && i.date <= to)
+        .sort((a, b) => a.no.localeCompare(b.no)),
     [app.invoices, from, to],
   );
   const bankTxList = useMemo(
