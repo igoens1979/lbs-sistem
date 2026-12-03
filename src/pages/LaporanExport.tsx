@@ -160,6 +160,15 @@ export default function LaporanExport() {
     return { masuk, keluar, saldo: masuk - keluar, count: bankTxList.length };
   }, [bankTxList]);
 
+  const finStats = useMemo(() => {
+    const omzet = sjList.reduce((s, r) => s + r.volume * r.trips * r.price, 0);
+    const dibayar = app.payments
+      .filter((p) => p.date >= from && p.date <= to)
+      .reduce((s, p) => s + p.amount, 0);
+    const piutang = invoiceList.reduce((s, i) => s + app.outstandingOf(i), 0);
+    return { omzet, dibayar, piutang };
+  }, [sjList, invoiceList, app, from, to]);
+
   /* ---------- Laporan Mingguan / Bulanan ---------- */
   const [reportMode, setReportMode] = useState<"mingguan" | "bulanan">("bulanan");
 
@@ -526,6 +535,28 @@ export default function LaporanExport() {
         <span className="font-body-sm text-body-sm text-on-surface-variant">
           Periode aktif: {d(parseISO(from))} s/d {d(parseISO(to))}
         </span>
+      </Card>
+
+      <Card className="flex flex-col gap-space-sm p-space-md">
+        <SectionHeading
+          icon="payments"
+          title="Ringkasan Keuangan Periode"
+          subtitle={`Omzet, dana diterima, dan piutang untuk periode ${d(parseISO(from))} s/d ${d(parseISO(to))}.`}
+        />
+        <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-3">
+          <div className="rounded-xl bg-surface-container-low p-space-sm">
+            <span className="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant">Nominal Omzet</span>
+            <p className="mt-1 font-numeric-metric tabular text-lg text-primary">{rupiah(finStats.omzet)}</p>
+          </div>
+          <div className="rounded-xl bg-surface-container-low p-space-sm">
+            <span className="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant">Sudah Dibayar</span>
+            <p className="mt-1 font-numeric-metric tabular text-lg text-success">{rupiah(finStats.dibayar)}</p>
+          </div>
+          <div className="rounded-xl bg-surface-container-low p-space-sm">
+            <span className="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant">Belum Dibayar (Piutang)</span>
+            <p className="mt-1 font-numeric-metric tabular text-lg text-error">{rupiah(finStats.piutang)}</p>
+          </div>
+        </div>
       </Card>
 
       <Card className="flex flex-wrap gap-space-sm p-space-md">
