@@ -181,6 +181,7 @@ export function Pill({ children, tone = "neutral", className }: { children: Reac
 export function statusTone(status: string) {
   switch (status) {
     case "Lunas":
+    case "Diinvoice (Lunas)":
     case "Deal":
     case "Aktif":
     case "Dibayar":
