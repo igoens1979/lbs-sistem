@@ -2040,12 +2040,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       );
       return false;
     }
-    setState((s) => {
-      const list = s[collection] as { id: ID }[];
-      const exists = list.some((x) => x.id === item.id);
-      const next = exists ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list];
-      return { ...s, [collection]: next } as State;
-    });
+    await loadAll();
     const label = collection === "vehicles"
       ? (item as Vehicle).plate
       : (item as { name: string }).name;
