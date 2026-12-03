@@ -63,7 +63,7 @@ export interface Driver {
   rating: number;
   status: "Aktif" | "Cuti" | "Nonaktif";
 }
-export type SJStatus = "Draft" | "Terkirim" | "Diinvoice" | "Batal";
+export type SJStatus = "Draft" | "Terkirim" | "Diinvoice" | "Bayar Cash" | "Batal";
 export interface SJ {
   id: ID;
   no: string;
@@ -81,7 +81,7 @@ export interface SJ {
   site: string;
   note?: string;
 }
-export type InvoiceStatus = "Belum Jatuh Tempo" | "Jatuh Tempo" | "Terlambat" | "Sebagian" | "Lunas";
+export type InvoiceStatus = "Belum Jatuh Tempo" | "Jatuh Tempo" | "Terlambat" | "Bayar Sebagian" | "Lunas";
 export type OpeningSource = "sistem" | "manual" | "rollforward";
 
 /** Saldo awal bulan per akun — BUKAN pemasukan, hanya posisi awal periode. */
@@ -437,7 +437,7 @@ function genSuratJalan(): { rows: SJ[]; invoices: Invoice[]; payments: Payment[]
       return;
     }
     if (partialSet.has(inv.id)) {
-      inv.status = "Sebagian";
+      inv.status = "Bayar Sebagian";
       const amount = Math.round(inv.total * 0.4);
       const payDate = iso(addDays(new Date(inv.date), 9));
       payments.push({

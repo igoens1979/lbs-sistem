@@ -606,9 +606,9 @@ function ReceivePaymentModal({ customerId, invoices, onClose }: { customerId: st
 
         <div className="flex flex-wrap items-center justify-between gap-space-sm rounded-xl bg-primary p-space-sm text-on-primary">
           <span className="font-body-sm text-body-sm">
-            Status setelah pembayaran: {amount >= due ? "Lunas" : "Sebagian"} • saldo bank bertambah {rupiah(amount)}
+            Status setelah pembayaran: {amount >= due ? "Lunas" : "Bayar Sebagian"} • saldo bank bertambah {rupiah(amount)}
           </span>
-          <StatusPill status={amount >= due ? "Lunas" : "Sebagian"} />
+          <StatusPill status={amount >= due ? "Lunas" : "Bayar Sebagian"} />
         </div>
       </div>
     </Modal>

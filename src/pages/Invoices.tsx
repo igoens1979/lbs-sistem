@@ -743,7 +743,7 @@ function PaymentModal({
       </div>
       <div className="mt-space-md flex items-center justify-between rounded-xl bg-surface-container-low p-space-md">
         <span className="font-body-sm text-body-sm text-on-surface-variant">Status setelah pembayaran</span>
-        <StatusPill status={amount >= due ? "Lunas" : "Sebagian"} />
+        <StatusPill status={amount >= due ? "Lunas" : "Bayar Sebagian"} />
       </div>
     </Modal>
   );

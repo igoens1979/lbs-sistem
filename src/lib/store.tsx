@@ -882,7 +882,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (paid >= inv.total - 1) return "Lunas";
       const due = new Date(inv.dueDate);
       const late = daysBetween(due, TODAY());
-      if (paid > 0) return late > 0 ? "Terlambat" : "Sebagian";
+      if (paid > 0) return late > 0 ? "Terlambat" : "Bayar Sebagian";
       if (late > 0) return late > 30 ? "Terlambat" : "Jatuh Tempo";
       return "Belum Jatuh Tempo";
     };
@@ -1316,7 +1316,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       coveredCustomerIds: covered,
       kind: covered.length > 1 ? "Gabungan" : "Reguler",
       note: p.note ?? inv.note,
-      status: (derived.paidOf(inv.id) >= total - 1 ? "Lunas" : "Sebagian") as Invoice["status"],
+      status: (derived.paidOf(inv.id) >= total - 1 ? "Lunas" : "Bayar Sebagian") as Invoice["status"],
       revisions: [...(inv.revisions ?? []), revision],
     };
     if (!(await persistWrite(supabase.from("invoices").update(dbInvoice(updated)).eq("id", invoiceId), "Pembaruan invoice"))) return null;
@@ -1419,7 +1419,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!(await persistWrite(supabase.from("invoice_sj").delete().eq("invoice_id", invoiceId), "Relasi invoice carry-forward"))) return null;
     if (!(await persistWrite(supabase.from("invoice_sj").insert([...carried.map((r) => ({ invoice_id: newInvoice.id, sj_id: r.id })), ...keptRows.map((r) => ({ invoice_id: invoiceId, sj_id: r.id }))]), "Relasi invoice carry-forward"))) return null;
     if (!(await persistWrite(supabase.from("surat_jalan").update({ invoice_id: newInvoice.id, status: "Diinvoice" }).in("id", carried.map((r) => r.id)), "Penautan surat jalan carry-forward"))) return null;
-    if (!(await persistWrite(supabase.from("invoices").update({ dpp: origin.dpp, ppn: origin.ppn, total: origin.total, ppn_rate: rate, status: paid >= origin.total - 1 ? "Lunas" : "Sebagian" }).eq("id", invoiceId), "Pembaruan invoice asal carry-forward"))) return null;
+    if (!(await persistWrite(supabase.from("invoices").update({ dpp: origin.dpp, ppn: origin.ppn, total: origin.total, ppn_rate: rate, status: paid >= origin.total - 1 ? "Lunas" : "Bayar Sebagian" }).eq("id", invoiceId), "Pembaruan invoice asal carry-forward"))) return null;
     setState((s) => ({
       ...s,
       invoices: [
@@ -1434,7 +1434,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 ppnRate: rate,
                 sjIds: keptRows.map((r) => r.id),
                 coveredCustomerIds: [...new Set(keptRows.map((r) => r.customerId))],
-                status: paid >= origin.total - 1 ? "Lunas" : "Sebagian",
+                status: paid >= origin.total - 1 ? "Lunas" : "Bayar Sebagian",
                 revisions: [...(i.revisions ?? []), originRevision],
               }
             : i,
@@ -1515,7 +1515,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ? "Lunas"
       : dueDays > 0
         ? "Terlambat"
-        : "Sebagian";
+        : "Bayar Sebagian";
     const revision: InvoiceRevision = {
       id: uid("RV"),
       date: payDate,

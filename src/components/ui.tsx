@@ -184,6 +184,7 @@ export function statusTone(status: string) {
     case "Deal":
     case "Aktif":
     case "Dibayar":
+    case "Bayar Cash":
     case "Disetujui":
       return { tone: "success", icon: "check_circle" };
     case "Terlambat":
@@ -193,6 +194,7 @@ export function statusTone(status: string) {
     case "Servis":
       return { tone: "error", icon: "error" };
     case "Sebagian":
+    case "Bayar Sebagian":
     case "Jatuh Tempo":
     case "Cuti":
     case "Prospek":

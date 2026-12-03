@@ -30,7 +30,7 @@ const canCreate = app.can("surat-jalan", "create");
       .filter((r) => {
         if (scope === "periode" && (r.date < app.period.from || r.date > app.period.to)) return false;
         if (status !== "all") {
-          const eff = r.invoiceId ? "Diinvoice" : r.receiptId ? "Dibayar" : r.status;
+          const eff = r.invoiceId ? "Diinvoice" : r.receiptId ? "Bayar Cash" : r.status;
           if (eff !== status) return false;
         }
         if (customerId !== "all" && r.customerId !== customerId) return false;
@@ -257,7 +257,7 @@ const canCreate = app.can("surat-jalan", "create");
                   </Td>
                   <Td align="right" className="font-mono font-semibold text-primary">{rupiah(r.volume * r.trips * r.price)}</Td>
                   <Td align="center">
-                    <StatusPill status={r.receiptId ? "Dibayar" : r.invoiceId ? (app.computedStatus(app.invoices.find((i) => i.id === r.invoiceId)!) === "Lunas" ? "Dibayar" : "Diinvoice") : r.status} />
+                    <StatusPill status={r.receiptId ? "Bayar Cash" : r.invoiceId ? (app.computedStatus(app.invoices.find((i) => i.id === r.invoiceId)!) === "Lunas" ? "Lunas" : "Diinvoice") : r.status} />
                   </Td>
 <Td align="center">
                        <RowActions

@@ -266,6 +266,8 @@ export default function LaporanExport() {
       "Jatuh Tempo": "warn",
       Terlambat: "danger",
       Sebagian: "warn",
+      "Bayar Sebagian": "warn",
+      "Bayar Cash": "success",
       Lunas: "success",
     };
     return map[status] ?? "default";
