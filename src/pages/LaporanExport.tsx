@@ -344,7 +344,7 @@ export default function LaporanExport() {
     }
     rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     return buildSheet(
-      "REKAP SURAT JALAN PER PELANGGAN",
+      `REKAP SURAT JALAN PER PELANGGAN (${from} s/d ${to})`,
       ["Pelanggan", "Total SJ", "Volume (m³)", "Nilai (Rp)", "Dikirim", "Diinvoice", "Dibayar (Cash)", "Bayar Sebagian", "Lunas"],
       rows,
       [3],
@@ -371,13 +371,17 @@ export default function LaporanExport() {
     const rows: any[][] = [];
     for (const [cid, list] of groups) {
       for (const i of list) {
-        const sjNos = i.sjIds.map((id) => app.sj.find((r) => r.id === id)?.no ?? "-").join(", ");
-        rows.push([cName(cid), i.no, sjNos, i.total, invStatusLabel(i)]);
+        const sjNos = i.sjIds
+          .map((id) => app.sj.find((r) => r.id === id))
+          .filter((r): r is NonNullable<typeof r> => !!r && r.date >= from && r.date <= to && r.status !== "Batal")
+          .map((r) => r.no)
+          .join(", ");
+        rows.push([cName(cid), i.no, sjNos || "-", i.total, invStatusLabel(i)]);
       }
     }
     rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])));
     return buildSheet(
-      "REKAP INVOICE PER PELANGGAN",
+      `REKAP INVOICE PER PELANGGAN (${from} s/d ${to})`,
       ["Pelanggan", "No Invoice", "No Surat Jalan", "Total (Rp)", "Status"],
       rows,
       [3],
