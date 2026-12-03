@@ -5,6 +5,7 @@ import {
   PERM_ACTIONS,
   ROLE_TEMPLATES,
   employeeOf,
+  emptyPermissions,
   permissionSummary,
   roleLabel,
   rolePermissions,
@@ -18,7 +19,7 @@ import { useApp } from "@/lib/store";
 
 export function UserForm({ draft, onSave, onClose, canEdit }: { draft: UserAccount; onSave: (u: UserAccount) => Promise<void>; onClose: () => void; canEdit: boolean }) {
   const app = useApp();
-  const [form, setForm] = useState<UserAccount>(draft);
+  const [form, setForm] = useState<UserAccount>({ ...draft, permissions: { ...emptyPermissions(), ...(draft.permissions ?? {}) } });
   const [saving, setSaving] = useState(false);
   const emp = app.employees.find(e => e.id === form.employeeId) || employeeOf(form.employeeId);
   const sum = permissionSummary(form.permissions);

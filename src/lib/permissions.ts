@@ -148,9 +148,9 @@ export const roleLabel = (role: UserRoleId) => ROLE_TEMPLATES.find((r) => r.id =
 
 /** Jumlah modul yang bisa dilihat & jumlah aksi yang diizinkan. */
 export function permissionSummary(p: ModulePermissions) {
-  const routes = Object.keys(p) as Route[];
-  const visible = routes.filter((r) => p[r].view).length;
-  const actions = routes.reduce((s, r) => s + PERM_ACTIONS.filter((a) => p[r][a.id]).length, 0);
+  const routes = Object.keys(p ?? {}) as Route[];
+  const visible = routes.filter((r) => p?.[r]?.view).length;
+  const actions = routes.reduce((s, r) => s + PERM_ACTIONS.filter((a) => p?.[r]?.[a.id]).length, 0);
   return { visible, actions, total: routes.length };
 }
 
