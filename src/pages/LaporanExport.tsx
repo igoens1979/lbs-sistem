@@ -291,153 +291,190 @@ export default function LaporanExport() {
     return map[status] ?? "default";
   };
 
-  const exportSJ = () => {
-    const rows = sjList.map((r) => [
-      r.no,
-      r.date,
-      cName(r.customerId),
-      cMod(r.commodityId),
-      r.volume * r.trips,
-      r.trips,
-      vPlate(r.vehicleId),
-      dName(r.driverId),
-      r.volume * r.trips * r.price,
-      invNoOf(r),
-      sjStatusLabel(r),
-    ]);
-    const ws = buildSheet(
+  const sjOverallSheet = () =>
+    buildSheet(
       "LAPORAN SURAT JALAN",
       ["No SJ", "Tanggal", "Pelanggan", "Komoditas", "Volume (m³)", "Trips", "Kendaraan (Nopol)", "Sopir (Driver)", "Nilai (Rp)", "No Invoice", "Status"],
-      rows,
+      sjList.map((r) => [
+        r.no,
+        r.date,
+        cName(r.customerId),
+        cMod(r.commodityId),
+        r.volume * r.trips,
+        r.trips,
+        vPlate(r.vehicleId),
+        dName(r.driverId),
+        r.volume * r.trips * r.price,
+        invNoOf(r),
+        sjStatusLabel(r),
+      ]),
       [8],
       [1],
     );
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Surat Jalan");
-    XLSX.writeFile(wb, `Laporan_SuratJalan_${from}_s.d._${to}.xlsx`);
-    app.toast("Surat jalan diekspor", `Terunduh ${sjList.length} baris`, "success");
+
+  const sjPerCustomerSheet = () => {
+    const groups = new Map<string, typeof sjList>();
+    for (const r of sjList) {
+      const arr = groups.get(r.customerId) ?? [];
+      arr.push(r);
+      groups.set(r.customerId, arr);
+    }
+    const rows: any[][] = [];
+    for (const [cid, list] of groups) {
+      const label = (r: (typeof list)[number]) => sjStatusLabel(r);
+      rows.push([
+        cName(cid),
+        list.length,
+        list.reduce((s, r) => s + r.volume * r.trips, 0),
+        list.reduce((s, r) => s + r.volume * r.trips * r.price, 0),
+        list.filter((r) => label(r) === "Terkirim").length,
+        list.filter((r) => label(r) === "Diinvoice").length,
+        list.filter((r) => label(r) === "Bayar Cash").length,
+        list.filter((r) => label(r) === "Bayar Sebagian").length,
+        list.filter((r) => label(r) === "Diinvoice (Lunas)").length,
+      ]);
+    }
+    rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    return buildSheet(
+      "REKAP SURAT JALAN PER PELANGGAN",
+      ["Pelanggan", "Total SJ", "Volume (m³)", "Nilai (Rp)", "Dikirim", "Diinvoice", "Dibayar (Cash)", "Bayar Sebagian", "Lunas"],
+      rows,
+      [3],
+      [],
+    );
   };
 
-  const exportInvoice = () => {
-    const rows = invoiceList.map((i) => [
-      i.no,
-      i.date,
-      i.dueDate,
-      cName(i.customerId),
-      i.dpp,
-      i.ppn,
-      i.total,
-      i.status,
-    ]);
-    const ws = buildSheet(
+  const invOverallSheet = () =>
+    buildSheet(
       "LAPORAN INVOICE",
       ["No Invoice", "Tanggal", "Jatuh Tempo", "Pelanggan", "DPP (Rp)", "PPN (Rp)", "Total (Rp)", "Status"],
-      rows,
+      invoiceList.map((i) => [i.no, i.date, i.dueDate, cName(i.customerId), i.dpp, i.ppn, i.total, app.computedStatus(i)]),
       [4, 5, 6],
       [1, 2],
     );
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Invoice");
-    XLSX.writeFile(wb, `Laporan_Invoice_${from}_s.d._${to}.xlsx`);
-    app.toast("Invoice diekspor", `Terunduh ${invoiceList.length} baris`, "success");
+
+  const invPerCustomerSheet = () => {
+    const groups = new Map<string, typeof invoiceList>();
+    for (const i of invoiceList) {
+      const arr = groups.get(i.customerId) ?? [];
+      arr.push(i);
+      groups.set(i.customerId, arr);
+    }
+    const rows: any[][] = [];
+    for (const [cid, list] of groups) {
+      for (const i of list) {
+        const sjNos = i.sjIds.map((id) => app.sj.find((r) => r.id === id)?.no ?? "-").join(", ");
+        rows.push([cName(cid), i.no, sjNos, i.total, app.computedStatus(i)]);
+      }
+    }
+    rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])));
+    return buildSheet(
+      "REKAP INVOICE PER PELANGGAN",
+      ["Pelanggan", "No Invoice", "No Surat Jalan", "Total (Rp)", "Status"],
+      rows,
+      [3],
+      [],
+    );
   };
 
-  const exportKas = () => {
-    const rows = bankTxList.map((t) => {
-      const acc = app.accounts.find((a) => a.id === t.accountId);
-      return [
-        t.date,
-        acc ? `${acc.code} — ${acc.name}` : "-",
-        t.desc,
-        t.category,
-        t.direction === "in" ? t.amount : 0,
-        t.direction === "out" ? t.amount : 0,
-      ];
-    });
-    const ws = buildSheet(
+  const kasOverallSheet = () =>
+    buildSheet(
       "LAPORAN KAS KEUANGAN",
       ["Tanggal", "Rekening", "Deskripsi", "Kategori", "Masuk (Rp)", "Keluar (Rp)"],
-      rows,
+      bankTxList.map((t) => {
+        const acc = app.accounts.find((a) => a.id === t.accountId);
+        return [t.date, acc ? `${acc.code} — ${acc.name}` : "-", t.desc, t.category, t.direction === "in" ? t.amount : 0, t.direction === "out" ? t.amount : 0];
+      }),
       [4, 5],
       [0],
     );
+
+  const kasPerAccountSheets = () => {
+    const result: { name: string; ws: any }[] = [];
+    for (const acc of app.accounts) {
+      const list = bankTxList.filter((t) => t.accountId === acc.id);
+      if (list.length === 0) continue;
+      const rows = list.map((t) => [t.date, t.desc, t.category, t.direction === "in" ? t.amount : 0, t.direction === "out" ? t.amount : 0]);
+      const safe = `${acc.code}_${acc.name}`.replace(/[\\/?*\[\]:]/g, "_").slice(0, 28);
+      result.push({ name: safe, ws: buildSheet(`REKAMEN ${acc.name}`, ["Tanggal", "Deskripsi", "Kategori", "Masuk (Rp)", "Keluar (Rp)"], rows, [3, 4], [0]) });
+    }
+    return result;
+  };
+
+  const kasOperationalSheet = () => {
+    const ops = app.accounts.filter((a) => a.isOperational);
+    const list = bankTxList.filter((t) => ops.some((a) => a.id === t.accountId));
+    return buildSheet(
+      "KAS OPERASIONAL",
+      ["Tanggal", "Akun", "Deskripsi", "Kategori", "Masuk (Rp)", "Keluar (Rp)"],
+      list.map((t) => {
+        const acc = app.accounts.find((a) => a.id === t.accountId);
+        return [t.date, acc ? `${acc.code} — ${acc.name}` : "-", t.desc, t.category, t.direction === "in" ? t.amount : 0, t.direction === "out" ? t.amount : 0];
+      }),
+      [4, 5],
+      [0],
+    );
+  };
+
+  const kasCategorySheet = () => {
+    const groups = new Map<string, { total: number; count: number }>();
+    for (const t of bankTxList) {
+      if (t.direction !== "out") continue;
+      const g = groups.get(t.category) ?? { total: 0, count: 0 };
+      g.total += t.amount;
+      g.count++;
+      groups.set(t.category, g);
+    }
+    const rows = [...groups.entries()]
+      .map(([cat, g]) => [cat, g.count, g.total])
+      .sort((a, b) => Number(b[2]) - Number(a[2]));
+    return buildSheet(
+      "REKAP KATEGORI PENGELUARAN",
+      ["Kategori", "Jumlah Transaksi", "Total Keluar (Rp)"],
+      rows,
+      [2],
+      [],
+    );
+  };
+
+  const exportSJ = () => {
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Kas Keuangan");
+    XLSX.utils.book_append_sheet(wb, sjOverallSheet(), "Surat Jalan");
+    XLSX.utils.book_append_sheet(wb, sjPerCustomerSheet(), "Per Pelanggan");
+    XLSX.writeFile(wb, `Laporan_SuratJalan_${from}_s.d._${to}.xlsx`);
+    app.toast("Surat jalan diekspor", `${sjList.length} baris + rekap pelanggan`, "success");
+  };
+
+  const exportInvoice = () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, invOverallSheet(), "Invoice");
+    XLSX.utils.book_append_sheet(wb, invPerCustomerSheet(), "Per Pelanggan");
+    XLSX.writeFile(wb, `Laporan_Invoice_${from}_s.d._${to}.xlsx`);
+    app.toast("Invoice diekspor", `${invoiceList.length} baris + rekap pelanggan`, "success");
+  };
+
+  const exportKas = () => {
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, kasOverallSheet(), "Kas Keuangan");
+    for (const s of kasPerAccountSheets()) XLSX.utils.book_append_sheet(wb, s.ws, s.name);
+    XLSX.utils.book_append_sheet(wb, kasOperationalSheet(), "Kas Operasional");
+    XLSX.utils.book_append_sheet(wb, kasCategorySheet(), "Kategori Pengeluaran");
     XLSX.writeFile(wb, `Laporan_KasKeuangan_${from}_s.d._${to}.xlsx`);
-    app.toast("Kas keuangan diekspor", `Terunduh ${bankTxList.length} baris`, "success");
+    app.toast("Kas keuangan diekspor", "Ringkasan + per akun + operasional + kategori", "success");
   };
 
   const exportAll = () => {
-    const sjRows = sjList.map((r) => [
-      r.no,
-      r.date,
-      cName(r.customerId),
-      cMod(r.commodityId),
-      r.volume * r.trips,
-      r.trips,
-      vPlate(r.vehicleId),
-      dName(r.driverId),
-      r.volume * r.trips * r.price,
-      invNoOf(r),
-      sjStatusLabel(r),
-    ]);
-    const invRows = invoiceList.map((i) => [
-      i.no,
-      i.date,
-      i.dueDate,
-      cName(i.customerId),
-      i.dpp,
-      i.ppn,
-      i.total,
-      i.status,
-    ]);
-    const kasRows = bankTxList.map((t) => {
-      const acc = app.accounts.find((a) => a.id === t.accountId);
-      return [
-        t.date,
-        acc ? `${acc.code} — ${acc.name}` : "-",
-        t.desc,
-        t.category,
-        t.direction === "in" ? t.amount : 0,
-        t.direction === "out" ? t.amount : 0,
-      ];
-    });
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(
-      wb,
-      buildSheet(
-        "LAPORAN SURAT JALAN",
-        ["No SJ", "Tanggal", "Pelanggan", "Komoditas", "Volume (m³)", "Trips", "Kendaraan (Nopol)", "Sopir (Driver)", "Nilai (Rp)", "No Invoice", "Status"],
-        sjRows,
-        [8],
-        [1],
-      ),
-      "Surat Jalan",
-    );
-    XLSX.utils.book_append_sheet(
-      wb,
-      buildSheet(
-        "LAPORAN INVOICE",
-        ["No Invoice", "Tanggal", "Jatuh Tempo", "Pelanggan", "DPP (Rp)", "PPN (Rp)", "Total (Rp)", "Status"],
-        invRows,
-        [4, 5, 6],
-        [1, 2],
-      ),
-      "Invoice",
-    );
-    XLSX.utils.book_append_sheet(
-      wb,
-      buildSheet(
-        "LAPORAN KAS KEUANGAN",
-        ["Tanggal", "Rekening", "Deskripsi", "Kategori", "Masuk (Rp)", "Keluar (Rp)"],
-        kasRows,
-        [4, 5],
-        [0],
-      ),
-      "Kas Keuangan",
-    );
+    XLSX.utils.book_append_sheet(wb, sjOverallSheet(), "Surat Jalan");
+    XLSX.utils.book_append_sheet(wb, sjPerCustomerSheet(), "SJ Per Pelanggan");
+    XLSX.utils.book_append_sheet(wb, invOverallSheet(), "Invoice");
+    XLSX.utils.book_append_sheet(wb, invPerCustomerSheet(), "Inv Per Pelanggan");
+    XLSX.utils.book_append_sheet(wb, kasOverallSheet(), "Kas Keuangan");
+    for (const s of kasPerAccountSheets()) XLSX.utils.book_append_sheet(wb, s.ws, s.name);
+    XLSX.utils.book_append_sheet(wb, kasOperationalSheet(), "Kas Operasional");
+    XLSX.utils.book_append_sheet(wb, kasCategorySheet(), "Kategori Pengeluaran");
     XLSX.writeFile(wb, `Laporan_Lengkap_${from}_s.d._${to}.xlsx`);
-    app.toast("Laporan lengkap diekspor", "3 sheet (SJ, Invoice, Kas)", "success");
+    app.toast("Laporan lengkap diekspor", "SJ + Invoice + Kas (multi-sheet)", "success");
   };
 
   return (
