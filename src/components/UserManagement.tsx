@@ -24,7 +24,7 @@ export function UserForm({ draft, onSave, onClose, canEdit }: { draft: UserAccou
   const sum = permissionSummary(form.permissions);
 
   const toggle = (route: Route, action: PermAction) =>
-    setForm((f) => ({ ...f, permissions: { ...f.permissions, [route]: { ...f.permissions[route], [action]: !f.permissions[route][action] } } }));
+    setForm((f) => ({ ...f, permissions: { ...f.permissions, [route]: { view: false, create: false, edit: false, delete: false, ...f.permissions[route], [action]: !(f.permissions[route]?.[action] ?? false) } } }));
 
   const toggleAll = (route: Route, on: boolean) =>
     setForm((f) => ({ ...f, permissions: { ...f.permissions, [route]: { view: on, create: on, edit: on, delete: on } } }));
@@ -111,7 +111,7 @@ export function UserForm({ draft, onSave, onClose, canEdit }: { draft: UserAccou
             </thead>
             <tbody className="divide-y divide-surface-container font-body-sm text-body-sm">
               {NAV.map(n => {
-                const p = form.permissions[n.id];
+                const p = form.permissions[n.id] ?? { view: false, create: false, edit: false, delete: false };
                 const allOn = PERM_ACTIONS.every(a => p[a.id]);
                 return (
                   <tr key={n.id} className={cn("transition-colors hover:bg-surface-container-lowest/60", !p.view && "opacity-70")}>
