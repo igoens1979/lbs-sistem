@@ -1,8 +1,8 @@
-﻿import { useMemo } from "react";
+﻿import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { PageBody, PageHeader } from "@/components/Shell";
 import { Button, Card, Pill, SectionHeading, Td, Th } from "@/components/ui";
-import { d, num, parseISO, rupiah } from "@/lib/format";
+import { addDays, d, iso, monthKey, num, parseISO, rupiah, ymLabel } from "@/lib/format";
 import { useApp } from "@/lib/store";
 
 const COMPANY = "PT LOGAM BUMI SANTOSA — Site Golo Mori";
@@ -137,6 +137,91 @@ export default function LaporanExport() {
     const keluar = bankTxList.filter((t) => t.direction === "out").reduce((s, t) => s + t.amount, 0);
     return { masuk, keluar, saldo: masuk - keluar, count: bankTxList.length };
   }, [bankTxList]);
+
+  /* ---------- Laporan Mingguan / Bulanan ---------- */
+  const [reportMode, setReportMode] = useState<"mingguan" | "bulanan">("bulanan");
+
+  const weekKey = (dateStr: string) => {
+    const dt = parseISO(dateStr);
+    const offset = (dt.getDay() + 6) % 7; // Senin = 0
+    return iso(addDays(dt, -offset));
+  };
+
+  const reportBuckets = useMemo(() => {
+    const keyOf = reportMode === "bulanan" ? (s: string) => monthKey(s) : (s: string) => weekKey(s);
+    type Bucket = {
+      key: string;
+      label: string;
+      omzet: number;
+      terkirim: number;
+      diinvoice: number;
+      belumDiinvoice: number;
+      belumLunas: number;
+      lunas: number;
+    };
+    const map = new Map<string, Bucket>();
+    const ensure = (k: string): Bucket => {
+      if (!map.has(k)) {
+        const label =
+          reportMode === "bulanan"
+            ? ymLabel(k)
+            : `Minggu ${d(parseISO(k))}`;
+        map.set(k, { key: k, label, omzet: 0, terkirim: 0, diinvoice: 0, belumDiinvoice: 0, belumLunas: 0, lunas: 0 });
+      }
+      return map.get(k)!;
+    };
+    for (const r of sjList) {
+      const b = ensure(keyOf(r.date));
+      b.omzet += r.volume * r.trips * r.price;
+      if (r.status === "Terkirim") b.terkirim++;
+      if (r.invoiceId) b.diinvoice++;
+      else if (!r.receiptId) b.belumDiinvoice++;
+    }
+    for (const i of invoiceList) {
+      const b = ensure(keyOf(i.date));
+      if (app.outstandingOf(i) > 0) b.belumLunas++;
+      else b.lunas++;
+    }
+    return [...map.values()].sort((a, b) => a.key.localeCompare(b.key));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sjList, invoiceList, reportMode, app]);
+
+  const reportTotals = useMemo(() => {
+    return reportBuckets.reduce(
+      (acc, b) => ({
+        omzet: acc.omzet + b.omzet,
+        terkirim: acc.terkirim + b.terkirim,
+        diinvoice: acc.diinvoice + b.diinvoice,
+        belumDiinvoice: acc.belumDiinvoice + b.belumDiinvoice,
+        belumLunas: acc.belumLunas + b.belumLunas,
+        lunas: acc.lunas + b.lunas,
+      }),
+      { omzet: 0, terkirim: 0, diinvoice: 0, belumDiinvoice: 0, belumLunas: 0, lunas: 0 },
+    );
+  }, [reportBuckets]);
+
+  const exportReport = () => {
+    const rows = reportBuckets.map((b) => [
+      b.label,
+      b.omzet,
+      b.terkirim,
+      b.diinvoice,
+      b.belumDiinvoice,
+      b.belumLunas,
+      b.lunas,
+    ]);
+    const ws = buildSheet(
+      `LAPORAN ${reportMode.toUpperCase()}`,
+      ["Periode", "Omzet (Rp)", "SJ Terkirim", "SJ Sudah Diinvoice", "SJ Belum Diinvoice", "SJ Belum Lunas", "SJ Sudah Lunas"],
+      rows,
+      [1],
+      [],
+    );
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, reportMode === "bulanan" ? "Bulanan" : "Mingguan");
+    XLSX.writeFile(wb, `Laporan_${reportMode}_${from}_s.d._${to}.xlsx`);
+    app.toast("Laporan diekspor", `Mode ${reportMode}`, "success");
+  };
 
   const sjPreview = sjList.slice(0, 10).map((r) => ({
     no: r.no,
@@ -348,7 +433,7 @@ export default function LaporanExport() {
             <span className="font-headline-md text-headline-md font-bold text-primary">{num(sjStats.count)}</span>
             <span className="font-body-sm text-body-sm text-on-surface-variant">dokumen</span>
           </div>
-          <span className="font-body-sm text-body-sm text-on-surface-variant">{rupiah(sjStats.value)} â€¢ {sjStats.pending} blm tagih</span>
+          <span className="font-body-sm text-body-sm text-on-surface-variant">{rupiah(sjStats.value)} - {sjStats.pending} blm tagih</span>
         </div>
         <div className="flex flex-col gap-1">
           <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Invoice</span>
@@ -356,7 +441,7 @@ export default function LaporanExport() {
             <span className="font-headline-md text-headline-md font-bold text-primary">{num(invStats.count)}</span>
             <span className="font-body-sm text-body-sm text-on-surface-variant">dokumen</span>
           </div>
-          <span className="font-body-sm text-body-sm text-on-surface-variant">{rupiah(invStats.total)} â€¢ {invStats.lunas} lunas</span>
+          <span className="font-body-sm text-body-sm text-on-surface-variant">{rupiah(invStats.total)} - {invStats.lunas} lunas</span>
         </div>
         <div className="flex flex-col gap-1">
           <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Kas Keuangan</span>
@@ -364,7 +449,7 @@ export default function LaporanExport() {
             <span className="font-headline-md text-headline-md font-bold text-primary">{rupiah(kasStats.masuk)}</span>
             <span className="font-body-sm text-body-sm text-on-surface-variant">masuk</span>
           </div>
-          <span className="font-body-sm text-body-sm text-on-surface-variant">{rupiah(kasStats.keluar)} keluar â€¢ saldo {rupiah(kasStats.saldo)}</span>
+          <span className="font-body-sm text-body-sm text-on-surface-variant">{rupiah(kasStats.keluar)} keluar - saldo {rupiah(kasStats.saldo)}</span>
         </div>
       </Card>
 
@@ -481,7 +566,7 @@ export default function LaporanExport() {
         <SectionHeading
           icon="account_balance_wallet"
           title="Laporan Kas Keuangan"
-          subtitle={`Mutasi kas & bank dalam periode. Masuk ${rupiah(kasStats.masuk)} â€¢ Keluar ${rupiah(kasStats.keluar)} â€¢ Saldo ${rupiah(kasStats.saldo)} (${kasStats.count} transaksi).`}
+          subtitle={`Mutasi kas & bank dalam periode. Masuk ${rupiah(kasStats.masuk)} - Keluar ${rupiah(kasStats.keluar)} - Saldo ${rupiah(kasStats.saldo)} (${kasStats.count} transaksi).`}
           right={
             <Button variant="primary" icon="table_view" onClick={exportKas} className="px-4">
               Export Kas ke Excel
@@ -523,6 +608,103 @@ export default function LaporanExport() {
         </div>
       </Card>
 
+      <Card className="flex flex-col gap-space-md p-space-md sm:p-space-lg mt-space-xl">
+        <SectionHeading
+          icon="insights"
+          title="Laporan Mingguan & Bulanan"
+          subtitle="Ringkasan omzet dan status surat jalan per periode, lengkap dengan grafik tren minggu-ke-minggu dan bulan-ke-bulan."
+          right={
+            <div className="flex items-center gap-space-sm">
+              <div className="flex rounded-lg bg-surface-container-low p-1">
+                {(["mingguan", "bulanan"] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setReportMode(m)}
+                    className={`rounded-md px-3 py-1 font-label-sm text-label-sm capitalize transition-colors ${
+                      reportMode === m ? "bg-primary text-on-primary" : "text-on-surface-variant hover:text-primary"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <Button variant="primary" icon="table_view" onClick={exportReport} className="px-4">
+                Export {reportMode === "bulanan" ? "Bulanan" : "Mingguan"}
+              </Button>
+            </div>
+          }
+        />
+
+        <div className="grid grid-cols-2 gap-space-sm sm:grid-cols-3 lg:grid-cols-6">
+          <ReportStat label="Omzet" value={rupiah(reportTotals.omzet)} tone="primary" />
+          <ReportStat label="SJ Terkirim" value={num(reportTotals.terkirim)} tone="primary" />
+          <ReportStat label="Sudah Diinvoice" value={num(reportTotals.diinvoice)} tone="success" />
+          <ReportStat label="Belum Diinvoice" value={num(reportTotals.belumDiinvoice)} tone="warn" />
+          <ReportStat label="Belum Lunas" value={num(reportTotals.belumLunas)} tone="danger" />
+          <ReportStat label="Sudah Lunas" value={num(reportTotals.lunas)} tone="success" />
+        </div>
+
+        <div className="grid grid-cols-1 gap-space-md lg:grid-cols-2">
+          <div className="rounded-xl bg-surface-container-low p-space-md">
+            <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">
+              Grafik Omzet {reportMode === "bulanan" ? "Bulan ke Bulan" : "Minggu ke Minggu"}
+            </span>
+            <MiniBarChart
+              data={reportBuckets.map((b) => ({ label: b.label, value: b.omzet }))}
+              tone="bg-primary"
+              formatValue={(v) => rupiah(v)}
+            />
+          </div>
+          <div className="rounded-xl bg-surface-container-low p-space-md">
+            <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">
+              Grafik Status Surat Jalan {reportMode === "bulanan" ? "Bulan ke Bulan" : "Minggu ke Minggu"}
+            </span>
+            <MiniBarChart
+              data={reportBuckets.map((b) => ({ label: b.label, value: b.diinvoice + b.belumDiinvoice }))}
+              tone="bg-secondary-container"
+              formatValue={(v) => `${num(v)} SJ`}
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-lg bg-surface-container-low">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr>
+                <Th>Periode</Th>
+                <Th align="right">Omzet</Th>
+                <Th align="center">Terkirim</Th>
+                <Th align="center">Diinvoice</Th>
+                <Th align="center">Belum Diinvoice</Th>
+                <Th align="center">Belum Lunas</Th>
+                <Th align="center">Lunas</Th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-surface-container font-body-sm text-body-sm">
+              {reportBuckets.map((b) => (
+                <tr key={b.key} className="hover:bg-surface-container-lowest/60">
+                  <Td className="font-label-md text-label-md font-semibold text-primary">{b.label}</Td>
+                  <Td align="right" className="font-mono">{rupiah(b.omzet)}</Td>
+                  <Td align="center" className="font-mono">{num(b.terkirim)}</Td>
+                  <Td align="center" className="font-mono">{num(b.diinvoice)}</Td>
+                  <Td align="center" className="font-mono">{num(b.belumDiinvoice)}</Td>
+                  <Td align="center" className="font-mono text-error">{num(b.belumLunas)}</Td>
+                  <Td align="center" className="font-mono text-success">{num(b.lunas)}</Td>
+                </tr>
+              ))}
+              {reportBuckets.length === 0 && (
+                <tr>
+                  <Td colSpan={7} align="center" className="py-space-xl text-on-surface-variant">
+                    Tidak ada data pada periode ini.
+                  </Td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
       <Card className="flex flex-col gap-space-sm p-space-md sm:p-space-lg mt-space-xl">
         <SectionHeading
           icon="description"
@@ -539,6 +721,52 @@ export default function LaporanExport() {
         </div>
       </Card>
     </PageBody>
+  );
+}
+
+function ReportStat({ label, value, tone }: { label: string; value: string; tone: "primary" | "success" | "warn" | "danger" }) {
+  const toneClass =
+    tone === "success"
+      ? "text-success"
+      : tone === "warn"
+        ? "text-secondary"
+        : tone === "danger"
+          ? "text-error"
+          : "text-primary";
+  return (
+    <div className="rounded-xl bg-surface-container-low p-space-sm">
+      <span className="font-label-sm text-[10px] uppercase tracking-wider text-on-surface-variant">{label}</span>
+      <p className={`mt-1 font-numeric-metric tabular text-lg ${toneClass}`}>{value}</p>
+    </div>
+  );
+}
+
+function MiniBarChart({
+  data,
+  tone,
+  formatValue,
+}: {
+  data: { label: string; value: number }[];
+  tone: string;
+  formatValue: (v: number) => string;
+}) {
+  const max = Math.max(1, ...data.map((d) => d.value));
+  if (data.length === 0) {
+    return <p className="mt-space-md font-body-sm text-body-sm text-on-surface-variant">Tidak ada data.</p>;
+  }
+  return (
+    <div className="mt-space-md flex items-end gap-1 overflow-x-auto pb-1" style={{ minHeight: 160 }}>
+      {data.map((d) => {
+        const h = Math.max(4, Math.round((d.value / max) * 140));
+        return (
+          <div key={d.label} className="flex min-w-[28px] flex-1 flex-col items-center gap-1">
+            <span className="font-mono text-[9px] text-on-surface-variant">{formatValue(d.value)}</span>
+            <div className={`w-full rounded-t ${tone}`} style={{ height: h }} />
+            <span className="max-w-[64px] truncate text-center text-[9px] text-on-surface-variant">{d.label}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
