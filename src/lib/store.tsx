@@ -1148,10 +1148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const updateSJ: Ctx["updateSJ"] = async (id, patch) => {
     const current = state.sj.find((r) => r.id === id);
-    if (current?.invoiceId) {
-      toast("Gagal mengubah", "Surat jalan sudah diinvoice dan tidak dapat diubah.", "error");
-      return false;
-    }
+    // TEMP: allow editing any SJ status
     const updated = { ...current!, ...patch };
     if (!(await persistWrite(supabase.from("surat_jalan").update(dbSJ(updated)).eq("id", id), "Perubahan surat jalan"))) return false;
     setState((s) => ({ ...s, sj: s.sj.map((r) => (r.id === id ? updated : r)) }));

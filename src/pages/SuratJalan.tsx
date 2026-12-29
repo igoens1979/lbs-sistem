@@ -525,7 +525,7 @@ function SJForm({ onClose, editing }: { onClose: () => void; editing: SJ | null 
           </Button>
           <Button
             icon={isEdit ? "edit" : "add_road"}
-            disabled={isEdit && !!editing.invoiceId}
+            disabled={false}
             onClick={async () => {
               if (isEdit) {
                 const saved = await app.updateSJ(editing.id, { ...form });
