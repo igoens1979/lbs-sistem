@@ -856,7 +856,7 @@ function RowActions({
           >
             <div className="flex items-center gap-2"><Icon name="visibility" size={16} /> Rincian Dokumen</div>
           </button>
-          {!r.receiptId && canEdit && (
+          {canEdit && (
             <button
               type="button"
               onClick={() => { setOpen(false); onEdit(r); }}
